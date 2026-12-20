@@ -1,0 +1,4 @@
+out/
+*.tar.gz
+transcripts*
+.DS_Store
