@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dusk Runner — thread the rings, beat the dark</title>
+<style>html,body{margin:0;height:100%;background:#14102e;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;image-rendering:auto}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas>
+<script src="engine.js"></script>
+<script>
+'use strict';
+const {FB,newGame,reset,update,render}=window.DuskRunner;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const fb=new FB(cv.width,cv.height);
+const img=ctx.createImageData(cv.width,cv.height);
+const g=newGame();
+const keys={},inp={};
+let mouseX=0,mouseY=0,audio=null;
+addEventListener('keydown',e=>{keys[e.code]=true;
+  if(e.code==='Enter'&&(g.state!=='fly')){reset(g);startAudio();}
+  if(e.code==='KeyC')g.cockpit=!g.cockpit;
+  if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{mouseX=(e.clientX/innerWidth-0.5)*1.6;mouseY=(0.5-e.clientY/innerHeight)*0.9;});
+addEventListener('click',()=>{if(g.state!=='fly'){reset(g);startAudio();}});
+function startAudio(){ if(audio)return;
+  try{const AC=new (window.AudioContext||window.webkitAudioContext)();
+    const osc=AC.createOscillator(),gain=AC.createGain(),filter=AC.createBiquadFilter();
+    osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=420;gain.gain.value=0.0;
+    osc.connect(filter).connect(gain).connect(AC.destination);osc.start();
+    audio={AC,osc,gain};}catch(e){}}
+let last=performance.now(),lastRings=0;
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+  inp.left=keys.KeyA||keys.ArrowLeft; inp.right=keys.KeyD||keys.ArrowRight;
+  inp.up=keys.KeyW||keys.ArrowUp; inp.down=keys.KeyS||keys.ArrowDown;
+  inp.throttleUp=keys.ShiftLeft||keys.ShiftRight; inp.throttleDown=keys.ControlLeft||keys.ControlRight;
+  inp.mouseX=g.state==='fly'?mouseX*0.55:0; inp.mouseY=g.state==='fly'?mouseY*0.4:0;
+  update(g,dt,inp); render(fb,g);
+  img.data.set(new Uint8ClampedArray(fb.px.buffer)); ctx.putImageData(img,0,0);
+  if(audio){audio.osc.frequency.value=55+g.throttle*85;
+    audio.gain.gain.value=g.state==='fly'?0.015+g.throttle*0.03:0.004;
+    const got=g.rings.filter(r=>r.got).length;
+    if(got>lastRings){lastRings=got;const o=audio.AC.createOscillator(),gn=audio.AC.createGain();
+      o.type='sine';o.frequency.value=880;gn.gain.setValueAtTime(0.12,audio.AC.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.001,audio.AC.currentTime+0.5);
+      o.connect(gn).connect(audio.AC.destination);o.start();o.stop(audio.AC.currentTime+0.5);}}
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+</script></body></html>
